@@ -1,6 +1,6 @@
 ---
 layout: snipdump
-title: "Play Netflix in a separate browser profile while a screen recorder is running"
+title: "Avoid black screens playing Netflix on macOS while a screen recorder is running"
 date: 2026-12-16
 tags: [macos, chrome, edge, drm, widevine, netflix, browser]
 categories: [code]
