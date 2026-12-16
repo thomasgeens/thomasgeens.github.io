@@ -3,6 +3,9 @@ layout: default
 title: Snipdumps
 ---
 
+<!-- Listing template: raw HTML and the page h1 are intentional -->
+<!-- markdownlint-disable MD025 MD033 -->
+
 # Snipdumps
 
 Short braindumps and code snippets by Thomas Geens.
