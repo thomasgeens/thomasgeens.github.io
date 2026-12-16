@@ -15,6 +15,7 @@
   const catCloud = $('#category-cloud');
   const yearCloud = $('#year-cloud');
   const sortCloud = $('#sort-cloud');
+  const clearBtn = $('#search-clear');
 
     // Determine search index URL from script attribute
     const scriptEl = $$('script').find(s => s.src && s.src.indexOf('/assets/js/search.js') !== -1);
@@ -146,6 +147,8 @@
         filtered.sort((a,b) => scoreItem(b, terms)-scoreItem(a, terms));
       }
 
+      updateFacets(filtered);
+
       resultsEl.innerHTML = '';
       if(!filtered.length){
         resultsEl.innerHTML = '<div class="result">No results.</div>';
@@ -170,6 +173,28 @@
         });
     }
 
+    // Narrow the chips to what the current results still have: counts reflect
+    // the filtered items and chips with no match disappear. Selected chips stay
+    // so they can be unselected.
+    function updateFacets(items){
+      const counts = { tag: new Map(), category: new Map(), year: new Map() };
+      const bump = (m, k) => m.set(k, (m.get(k)||0)+1);
+      items.forEach(i => {
+        (i.tags||[]).forEach(t => bump(counts.tag, t));
+        (i.categories||[]).forEach(c => bump(counts.category, c));
+        if(i.date) bump(counts.year, String(new Date(i.date).getFullYear()));
+      });
+      const selected = { tag: selectedTags, category: selectedCats, year: selectedYears };
+      $$('.chip', modal).forEach(el => {
+        const type = el.dataset.type;
+        if(!counts[type]) return; // sort chips are always shown
+        const n = counts[type].get(el.dataset.value) || 0;
+        el.hidden = n === 0 && !selected[type].has(el.dataset.value);
+        const countEl = el.querySelector('.count');
+        if(countEl) countEl.textContent = n;
+      });
+    }
+
     function syncSelectedVisuals(){
       $$('.chip', modal).forEach(el => {
         const type = el.dataset.type;
@@ -180,7 +205,17 @@
         else if(type === 'year') selected = selectedYears.has(val);
         else if(type === 'sort') selected = (selectedSort === val);
         el.classList.toggle('selected', selected);
+        el.setAttribute('aria-pressed', String(selected));
       });
+      if(clearBtn) clearBtn.hidden = !(selectedTags.size || selectedCats.size || selectedYears.size);
+    }
+
+    function clearFilters(){
+      selectedTags.clear();
+      selectedCats.clear();
+      selectedYears.clear();
+      syncSelectedVisuals();
+      applyFilters();
     }
 
     function openModal(){
@@ -247,6 +282,7 @@
       }
     });
     if(input) input.addEventListener('input', applyFilters);
+    if(clearBtn) clearBtn.addEventListener('click', clearFilters);
 
     // Click on chips
     modal.addEventListener('click', (e)=>{

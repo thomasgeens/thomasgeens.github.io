@@ -2017,6 +2017,34 @@ body.theme-light .search-input input {
   color: color-mix(in lab, #4f46e5 78%, var(--text-secondary));
 }
 
+/* Chips hidden by faceting; .chip's display would otherwise beat [hidden] */
+.chip[hidden] {
+  display: none;
+}
+
+/* Selected chips: must out-rank the per-type panel styles above */
+.search-panel .chip.selected,
+.search-panel .chip[data-type].selected {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #04121c;
+}
+.search-panel .chip.selected .count {
+  background: rgba(4, 18, 28, 0.18);
+  color: inherit;
+  opacity: 1;
+}
+.search-clear {
+  margin-top: 0.5rem;
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--accent);
+  cursor: pointer;
+  text-decoration: underline;
+  font-size: 0.875rem;
+}
+
 /* Light theme: nudge contrast a bit more within the semi-opaque panel */
 body.theme-light .search-panel .chip {
   background: rgba(15, 23, 42, 0.035);
