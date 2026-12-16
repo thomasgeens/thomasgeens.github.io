@@ -22,6 +22,40 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The summary step diffs against the base commit
+          fetch-depth: 0
       # Only reports issues introduced by the push/PR, not pre-existing ones
       - name: Trunk Check
         uses: trunk-io/trunk-action@e1234e67a86010d61ddac8d8ebf4b783e2ffd2fa # v2.0.0
+      # The action above only logs to the step output. Re-run the check
+      # read-only to publish the findings on the run's summary page.
+      - name: Install Trunk CLI
+        if: always()
+        uses: trunk-io/trunk-action/install@e1234e67a86010d61ddac8d8ebf4b783e2ffd2fa # v2.0.0
+      - name: Trunk summary
+        if: always()
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -uo pipefail
+          # New branches and manual runs have no usable "before" commit
+          if [ -z "${BASE_SHA//0/}" ] || ! git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
+            BASE_SHA=$(git rev-parse origin/main 2>/dev/null || git rev-parse HEAD~1)
+          fi
+          trunk check --ci --no-fix --color=false --upstream "$BASE_SHA" 2>&1 | tee trunk.log
+          status=${PIPESTATUS[0]}
+          {
+            if [ "$status" -eq 0 ]; then
+              echo "### ✅ Trunk Check passed"
+            else
+              echo "### ❌ Trunk Check found issues"
+            fi
+            echo
+            echo "Only changes since \`${BASE_SHA:0:7}\` are checked."
+            echo
+            echo '```text'
+            cat trunk.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit 0
