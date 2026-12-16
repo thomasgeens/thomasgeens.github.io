@@ -38,12 +38,14 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          set -uo pipefail
+          # The default shell uses -e, which would skip the summary on findings
+          set +e -uo pipefail
+          log="$RUNNER_TEMP/trunk.log"
           # New branches and manual runs have no usable "before" commit
           if [ -z "${BASE_SHA//0/}" ] || ! git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
             BASE_SHA=$(git rev-parse origin/main 2>/dev/null || git rev-parse HEAD~1)
           fi
-          trunk check --ci --no-fix --color=false --upstream "$BASE_SHA" 2>&1 | tee trunk.log
+          trunk check --ci --no-fix --color=false --upstream "$BASE_SHA" 2>&1 | tee "$log"
           status=${PIPESTATUS[0]}
           {
             if [ "$status" -eq 0 ]; then
@@ -55,7 +57,7 @@ jobs:
             echo "Only changes since \`${BASE_SHA:0:7}\` are checked."
             echo
             echo '```text'
-            cat trunk.log
+            cat "$log"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           exit 0
