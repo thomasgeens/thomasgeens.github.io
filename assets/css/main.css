@@ -1000,6 +1000,17 @@ body.theme-light .chip .count {
   cursor: pointer;
 }
 
+/* Tags and categories inside cards wrap instead of being clipped */
+.card-labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.card-labels .tags,
+.card-labels .categories {
+  display: contents;
+}
+
 /* Categories */
 .categories {
   display: inline-flex;

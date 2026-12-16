@@ -13,6 +13,7 @@ Short braindumps and code snippets by Thomas Geens.
     <div class="card">
       <h3><a href="{{ snipdump.url | relative_url }}">{{ snipdump.title }}</a></h3>
       <p class="post-date">{{ snipdump.date | date: "%B %d, %Y" }}</p>
+      <div class="card-labels">
       {% if snipdump.tags %}
         <span class="tags">
           {% for tag in snipdump.tags %}
@@ -27,6 +28,7 @@ Short braindumps and code snippets by Thomas Geens.
           {% endfor %}
         </span>
       {% endif %}
+      </div>
     </div>
   {% endfor %}
 </div>
