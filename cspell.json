@@ -3,7 +3,7 @@
   "ignorePaths": [],
   "dictionaryDefinitions": [],
   "dictionaries": [],
-  "words": ["braindump", "snipdump", "snipdumps"],
+  "words": ["braindump", "snipdump", "snipdumps", "widevine"],
   "ignoreWords": ["xmlschema"],
   "import": []
 }
