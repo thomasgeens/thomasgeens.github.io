@@ -38,6 +38,7 @@ lint:
     - linters: [prettier]
       paths:
         - _posts/**
+        - _drafts/**
         - _snipdumps/**
         - _projects/**
         # Liquid template, not valid JSON until rendered
