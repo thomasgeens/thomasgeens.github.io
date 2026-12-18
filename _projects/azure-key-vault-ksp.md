@@ -34,7 +34,7 @@ Pre-release. A standalone root CA (issue, CRL, restart, renew) is tested on Stan
 - [Source, quick start and releases on GitHub](https://github.com/SECOTRON/azure-key-vault-key-storage-provider)
 - [Technical reference](https://github.com/SECOTRON/azure-key-vault-key-storage-provider/blob/main/docs/TECHNICAL.md), [compliance notes](https://github.com/SECOTRON/azure-key-vault-key-storage-provider/blob/main/docs/COMPLIANCE.md) and [troubleshooting](https://github.com/SECOTRON/azure-key-vault-key-storage-provider/blob/main/TROUBLESHOOTING.md)
 - [SECOTRON product page](https://www.secotron.eu/en/azure-key-vault-ksp.html)
-- Blog post: [Keeping an AD CS CA key in Azure Key Vault with a custom KSP]({% post_url 2026-12-18-azure-key-vault-ksp-for-ad-cs %})
+- Blog post: [Keeping an AD CS CA key in Azure Key Vault with a custom KSP]({% link _snipdumps/2026-12-18-azure-key-vault-ksp-for-ad-cs.md %})
 - Support the work: [GitHub Sponsors](https://github.com/sponsors/thomasgeens) (invoice on request via [support@secotron.eu](mailto:support@secotron.eu))
 
 License: FSL-1.1-ALv2 (becomes Apache-2.0 two years after each release).

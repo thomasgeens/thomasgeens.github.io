@@ -23,14 +23,6 @@ layout: default
       </span>
       {% endif %}
     </div>
-    {% if page.related_project %} {% assign related_project = site.projects |
-    where: "slug", page.related_project | first %} {% if related_project %}
-    <a
-      href="{{ related_project.url | relative_url }}"
-      class="github-link related-link"
-      >Project page: {{ related_project.title }} →</a
-    >
-    {% endif %} {% endif %}
   </header>
 
   <div class="post-content">

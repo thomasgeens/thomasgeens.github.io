@@ -1,8 +1,10 @@
 ---
-layout: post
+layout: snipdump
 title: "Keeping an AD CS CA key in Azure Key Vault with a custom KSP"
 date: 2026-12-18
 tags: [windows, adcs, pki, azure, keyvault, cng, hsm]
+categories: [code]
+language: powershell
 description: "SECOTRON Azure Key Vault KSP: a CNG Key Storage Provider that lets AD CS sign with a key that never leaves Azure Key Vault, and the Azure gotcha that hides third-party providers from AD CS setup."
 related_project: azure-key-vault-ksp
 ---
