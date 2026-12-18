@@ -113,7 +113,7 @@ This is **not production-ready yet**. What I can say is what the tests prove. Ev
 - **renewing the CA certificate**, with the same key and with a new key;
 - MSI install, upgrade and uninstall.
 
-The README quick start and the troubleshooting commands are executed **verbatim** on such a VM. Windows Server 2019 and 2025 (Desktop and Core) are in the CI test matrix. Every quarter a lab run adds an **enterprise CA** in a throwaway domain with an **Online Responder (OCSP)** whose signing key is in Key Vault too, plus a 26-hour long-running signing and CRL test.
+The README quick start and the troubleshooting commands are executed **verbatim** on such a VM. The full matrix passes on Windows Server 2019, 2022 and 2025, Desktop Experience and Server Core alike. Every quarter a lab run adds an **enterprise CA** in a throwaway domain with an **Online Responder (OCSP)** whose signing key is in Key Vault too, plus a 26-hour long-running signing and CRL test.
 
 ### Renewing a CA with a new key
 
