@@ -52,6 +52,8 @@ exclude:
   - .sass-cache
   - .jekyll-cache
   - README.md
+  # draw.io sources stay in the repo next to their SVG exports, but are not published
+  - "*.drawio"
 
 defaults:
   - scope:

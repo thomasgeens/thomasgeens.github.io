@@ -13,6 +13,10 @@ The textbook answer is an HSM. That works, but it means buying hardware (or a cl
 
 What was missing is the glue: AD CS doesn't talk to Key Vault. So I wrote that glue.
 
+![Comparison: a key on the CA server can be copied and has no hardware protection; a network HSM appliance protects the key but costs tens of thousands of euros plus support; Key Vault with the SECOTRON KSP keeps the key in Key Vault, with FIPS 140 Level 3 on Premium or Managed HSM, for about 1 to 5 dollars per key per month.]({{ '/assets/img/azure-key-vault-ksp/comparison.dark.svg' | relative_url }}){: .diagram-dark width="1122" height="574" loading="lazy" decoding="async"}
+![Comparison: a key on the CA server can be copied and has no hardware protection; a network HSM appliance protects the key but costs tens of thousands of euros plus support; Key Vault with the SECOTRON KSP keeps the key in Key Vault, with FIPS 140 Level 3 on Premium or Managed HSM, for about 1 to 5 dollars per key per month.]({{ '/assets/img/azure-key-vault-ksp/comparison.light.svg' | relative_url }}){: .diagram-light width="1122" height="574" loading="lazy" decoding="async"}
+{: .diagram }
+
 ## The approach: a CNG Key Storage Provider
 
 AD CS doesn't care where its key lives. It asks Windows' **Cryptography API: Next Generation (CNG)** for a key, and CNG hands the work to a **Key Storage Provider (KSP)**. The Microsoft Software KSP stores keys on disk; HSM vendors ship their own KSP DLLs that forward the operations to their hardware.
@@ -25,7 +29,19 @@ AD CS doesn't care where its key lives. It asks Windows' **Cryptography API: Nex
 - It supports **RSA** (PKCS#1 with SHA-256/384/512) and **ECDSA** (P-256, P-384, P-521), on Key Vault Standard (software keys) as well as Premium and Managed HSM (HSM-backed keys).
 - Diagnostics go to the **Windows Event Log** with stable event IDs. Optional **Application Insights** telemetry exists, but it's off by default.
 
-The [architecture diagram](https://github.com/secotron/azure-key-vault-key-storage-provider/blob/main/docs/diagrams/architecture.png) in the repo shows how the pieces fit together.
+Here is how the pieces fit together:
+
+![Architecture: AD CS calls Windows CNG (ncrypt.dll), which calls the SECOTRON Azure Key Vault KSP. The KSP gets a token from the VM's managed identity via IMDS and sends only the digest to Azure Key Vault (Standard, Premium or Managed HSM), which returns the signature. The private key never leaves Key Vault.]({{ '/assets/img/azure-key-vault-ksp/architecture.dark.svg' | relative_url }}){: .diagram-dark width="1122" height="602" loading="lazy" decoding="async"}
+![Architecture: AD CS calls Windows CNG (ncrypt.dll), which calls the SECOTRON Azure Key Vault KSP. The KSP gets a token from the VM's managed identity via IMDS and sends only the digest to Azure Key Vault (Standard, Premium or Managed HSM), which returns the signature. The private key never leaves Key Vault.]({{ '/assets/img/azure-key-vault-ksp/architecture.light.svg' | relative_url }}){: .diagram-light width="1122" height="602" loading="lazy" decoding="async"}
+{: .diagram }
+
+And this is what happens when the CA signs something:
+
+![Signing flow: on open, the KSP maps the CA key name SECOTRON Root CA R1 to a Key Vault key URI, gets a managed identity token from IMDS and fetches the public key. For every certificate or CRL, NCryptSignHash goes through ncrypt.dll to the KSP, which posts the digest to Key Vault's sign operation and returns the signature.]({{ '/assets/img/azure-key-vault-ksp/signing-flow.dark.svg' | relative_url }}){: .diagram-dark width="1122" height="882" loading="lazy" decoding="async"}
+![Signing flow: on open, the KSP maps the CA key name SECOTRON Root CA R1 to a Key Vault key URI, gets a managed identity token from IMDS and fetches the public key. For every certificate or CRL, NCryptSignHash goes through ncrypt.dll to the KSP, which posts the digest to Key Vault's sign operation and returns the signature.]({{ '/assets/img/azure-key-vault-ksp/signing-flow.light.svg' | relative_url }}){: .diagram-light width="1122" height="882" loading="lazy" decoding="async"}
+{: .diagram }
+
+The repo has a more detailed [architecture diagram](https://github.com/secotron/azure-key-vault-key-storage-provider/blob/main/docs/diagrams/architecture.png) too.
 
 ## What "a KSP" actually has to do
 
@@ -50,6 +66,10 @@ It turns out that AD CS setup enumerates key storage providers in order and **st
 I'm not the first to hit this: YubiHSM's vendor knowledge base documents the same symptom for their KSP.
 
 The fix is small: register the KSP **directly after the Microsoft Software Key Storage Provider** in the CNG provider priority list. AD CS setup now finds it before it reaches the failing provider. No registry deletions, no reboot.
+
+![Provider order: by default AD CS setup stops at the Microsoft Azure Integrated HSM KSP, which fails on most Azure VM sizes, so the SECOTRON KSP is never seen. Registered directly after the Microsoft Software Key Storage Provider, the SECOTRON KSP is found before the failing provider.]({{ '/assets/img/azure-key-vault-ksp/provider-order.dark.svg' | relative_url }}){: .diagram-dark width="1122" height="432" loading="lazy" decoding="async"}
+![Provider order: by default AD CS setup stops at the Microsoft Azure Integrated HSM KSP, which fails on most Azure VM sizes, so the SECOTRON KSP is never seen. Registered directly after the Microsoft Software Key Storage Provider, the SECOTRON KSP is found before the failing provider.]({{ '/assets/img/azure-key-vault-ksp/provider-order.light.svg' | relative_url }}){: .diagram-light width="1122" height="432" loading="lazy" decoding="async"}
+{: .diagram }
 
 > **Notice**
 > If you build or deploy any third-party KSP on Azure VMs and AD CS can't see it, check the provider order before you check your own code.
