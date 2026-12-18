@@ -13,12 +13,12 @@ related_project: azure-key-vault-ksp
 
 Every Active Directory Certificate Services (AD CS) deployment has one secret that matters more than anything else: the CA's private key. Whoever holds it can issue certificates your whole estate trusts.
 
-The textbook answer is an HSM. That works, but it means buying hardware (or a cloud HSM), running it, patching it, backing it up and paying for it, often for a CA that signs a handful of certificates a day. If the CA already runs on an Azure VM, it feels odd to bolt on a separate HSM when **Azure Key Vault** sits right next to it: keys that can't be exported, Azure RBAC, audit logging, and on **Key Vault Premium** or **Managed HSM**, HSM-backed keys validated to FIPS 140-3 Level 3.
+The textbook answer is an HSM. That works, but it means buying hardware (or a cloud HSM), running it, patching it, backing it up and paying for it, often for a CA that signs a handful of certificates a day. If the CA already runs on an Azure VM, it feels odd to bolt on a separate HSM when **Azure Key Vault** sits right next to it: keys that can't be exported, Azure RBAC, audit logging, and on **Key Vault Premium**, HSM-backed keys validated to FIPS 140-3 Level 3.
 
 What was missing is the glue: AD CS doesn't talk to Key Vault. So I wrote that glue.
 
-![Comparison: a key on the CA server can be copied and has no hardware protection; a network HSM appliance protects the key but costs tens of thousands of euros plus support; Key Vault with the SECOTRON KSP keeps the key in Key Vault, with FIPS 140 Level 3 on Premium or Managed HSM, for about 1 to 5 dollars per key per month.]({{ '/assets/img/azure-key-vault-ksp/comparison.dark.svg' | relative_url }}){: .diagram-dark width="1122" height="574" loading="lazy" decoding="async"}
-![Comparison: a key on the CA server can be copied and has no hardware protection; a network HSM appliance protects the key but costs tens of thousands of euros plus support; Key Vault with the SECOTRON KSP keeps the key in Key Vault, with FIPS 140 Level 3 on Premium or Managed HSM, for about 1 to 5 dollars per key per month.]({{ '/assets/img/azure-key-vault-ksp/comparison.light.svg' | relative_url }}){: .diagram-light width="1122" height="574" loading="lazy" decoding="async"}
+![Comparison: a key on the CA server can be copied and has no hardware protection; a network HSM appliance protects the key but costs tens of thousands of euros plus support; Key Vault with the SECOTRON KSP keeps the key in Key Vault, with FIPS 140 Level 3 on Premium HSM keys, for about 1 to 5 dollars per key per month.]({{ '/assets/img/azure-key-vault-ksp/comparison.dark.svg' | relative_url }}){: .diagram-dark width="1122" height="574" loading="lazy" decoding="async"}
+![Comparison: a key on the CA server can be copied and has no hardware protection; a network HSM appliance protects the key but costs tens of thousands of euros plus support; Key Vault with the SECOTRON KSP keeps the key in Key Vault, with FIPS 140 Level 3 on Premium HSM keys, for about 1 to 5 dollars per key per month.]({{ '/assets/img/azure-key-vault-ksp/comparison.light.svg' | relative_url }}){: .diagram-light width="1122" height="574" loading="lazy" decoding="async"}
 {: .diagram }
 
 ## The approach: a CNG Key Storage Provider
@@ -28,16 +28,16 @@ AD CS doesn't care where its key lives. It asks Windows' **Cryptography API: Nex
 **SECOTRON Azure Key Vault KSP** is such a DLL, but its "hardware" is Key Vault:
 
 - Every signature AD CS asks for becomes a Key Vault `sign` call. The private key **never leaves Key Vault**.
-- It authenticates with the VM's **Azure managed identity**, so there are no secrets, certificates or client IDs to store on the CA server. For CA servers outside Azure a **service principal** works too (a certificate preferred, or a secret kept in LSA private data), but I [discourage it](https://github.com/SECOTRON/azure-key-vault-key-storage-provider/blob/main/docs/TECHNICAL.md#service-principal-discouraged): a credential that can sign with your CA key then lives on the CA server.
+- It authenticates with the VM's **Azure managed identity**, so there are no secrets, certificates or client IDs to store on the CA server. **Azure Arc-enabled servers** are new: the same managed identity idea for a CA outside Azure (implemented, not yet validated on a real Arc server). Otherwise a **service principal** works too (a certificate preferred, or a secret kept in LSA private data), but I [discourage it](https://github.com/SECOTRON/azure-key-vault-key-storage-provider/blob/main/docs/TECHNICAL.md#service-principal-discouraged): a credential that can sign with your CA key then lives on the CA server.
 - Keys are created in Key Vault and referenced **by name** in a small JSON config file.
 - Signature **verification** runs locally with BCrypt and the public key; it never calls Key Vault.
-- It supports **RSA** (PKCS#1 with SHA-256/384/512) and **ECDSA** (P-256, P-384, P-521), on Key Vault Standard (software keys) as well as Premium and Managed HSM (HSM-backed keys).
+- It supports **RSA** (PKCS#1 with SHA-256/384/512) and **ECDSA**, on Key Vault Standard (software keys) and Premium (HSM-backed keys). Tested: RSA 2048 and 4096, ECDSA P-256. RSA 3072, P-384, P-521 and Managed HSM use the same code paths, but I haven't run them on real infrastructure yet.
 - Diagnostics go to the **Windows Event Log** with stable event IDs. Optional **Application Insights** telemetry exists, but it's off by default.
 
 Here is how the pieces fit together:
 
-![Architecture: AD CS calls Windows CNG (ncrypt.dll), which calls the SECOTRON Azure Key Vault KSP. The KSP gets a token from the VM's managed identity via IMDS and sends only the digest to Azure Key Vault (Standard, Premium or Managed HSM), which returns the signature. The private key never leaves Key Vault.]({{ '/assets/img/azure-key-vault-ksp/architecture.dark.svg' | relative_url }}){: .diagram-dark width="1122" height="602" loading="lazy" decoding="async"}
-![Architecture: AD CS calls Windows CNG (ncrypt.dll), which calls the SECOTRON Azure Key Vault KSP. The KSP gets a token from the VM's managed identity via IMDS and sends only the digest to Azure Key Vault (Standard, Premium or Managed HSM), which returns the signature. The private key never leaves Key Vault.]({{ '/assets/img/azure-key-vault-ksp/architecture.light.svg' | relative_url }}){: .diagram-light width="1122" height="602" loading="lazy" decoding="async"}
+![Architecture: AD CS calls Windows CNG (ncrypt.dll), which calls the SECOTRON Azure Key Vault KSP. The KSP gets a token from the VM's managed identity via IMDS and sends only the digest to Azure Key Vault (Standard or Premium), which returns the signature. The private key never leaves Key Vault.]({{ '/assets/img/azure-key-vault-ksp/architecture.dark.svg' | relative_url }}){: .diagram-dark width="1122" height="602" loading="lazy" decoding="async"}
+![Architecture: AD CS calls Windows CNG (ncrypt.dll), which calls the SECOTRON Azure Key Vault KSP. The KSP gets a token from the VM's managed identity via IMDS and sends only the digest to Azure Key Vault (Standard or Premium), which returns the signature. The private key never leaves Key Vault.]({{ '/assets/img/azure-key-vault-ksp/architecture.light.svg' | relative_url }}){: .diagram-light width="1122" height="602" loading="lazy" decoding="async"}
 {: .diagram }
 
 And this is what happens when the CA signs something:
@@ -82,11 +82,11 @@ The fix is small: register the KSP **directly after the Microsoft Software Key S
 
 ## Which vault tier?
 
-The KSP works the same on all three; the difference is how the key is protected:
+The difference is how the key is protected:
 
 - **Standard**: software keys, FIPS 140 Level 1. Fine for a lab or a low-assurance internal CA.
 - **Premium**: HSM-backed keys (`RSA-HSM` / `EC-HSM`), FIPS 140-3 Level 3 according to Microsoft's docs. My default for production root and issuing CAs.
-- **Managed HSM**: also Level 3, but a single-tenant HSM pool where **you** hold the security domain. That's the "HSM under the CA's exclusive control" some requirements ask for, and it may support a publicly trusted issuing CA: confirm that with your auditor.
+- **Managed HSM**: also Level 3, but a single-tenant HSM pool where **you** hold the security domain. That's the "HSM under the CA's exclusive control" some requirements ask for, and it may support a publicly trusted issuing CA: confirm that with your auditor. The KSP speaks the same API to it, but I haven't run it against a Managed HSM yet: [testers wanted](https://github.com/SECOTRON/azure-key-vault-key-storage-provider/blob/main/docs/TESTERS-WANTED.md).
 
 The repo's [compliance notes](https://github.com/SECOTRON/azure-key-vault-key-storage-provider/blob/main/docs/COMPLIANCE.md) map this setup to ISO 27001, NIS2, CIS, CSA CCM, the CA/Browser Forum requirements, PCI DSS v4.0.1 (when the CA key is in scope) and NIST, so you have a starting point for your own evidence. It's not legal or audit advice: your auditor decides.
 
@@ -105,18 +105,21 @@ What it can't do is protect the key from the CA server itself. Any process on th
 
 ## Status: pre-release, and honest about it
 
-This is **not production-ready yet**. What I can say is what the tests prove. The AD CS suite runs on real **Windows Server 2022** Azure VMs and covers:
+This is **not production-ready yet**. What I can say is what the tests prove. Every build runs the AD CS suite on real **Windows Server 2022** Azure VMs:
 
-- a **standalone root CA** on a Standard RSA key, Premium RSA-HSM keys (2048 and 4096 bit) and an EC P-256 key;
-- certificate issuance and CRL publication;
-- restarting the CA service;
-- renewing the CA certificate.
+- a **standalone root CA** on Standard and Premium keys: RSA 2048, RSA-HSM 4096 and ECDSA P-256 (software and HSM);
+- a **standalone subordinate CA** on a Key Vault key;
+- certificate issuance, CRL publication and restarting the CA service;
+- **renewing the CA certificate**, with the same key and with a new key;
+- MSI install, upgrade and uninstall.
 
-The README quick start and the troubleshooting commands are executed **verbatim** on such a VM, and service principal authentication was tested live. The CI VM matrix covers Windows Server **2019, 2022 and 2025**, Desktop Experience and Server Core.
+The README quick start and the troubleshooting commands are executed **verbatim** on such a VM. Windows Server 2019 and 2025 (Desktop and Core) are in the CI test matrix. Every quarter a lab run adds an **enterprise CA** in a throwaway domain with an **Online Responder (OCSP)** whose signing key is in Key Vault too, plus a 26-hour long-running signing and CRL test.
 
-What is **not tested yet**: enterprise CAs, subordinate CAs and OCSP.
+### Renewing a CA with a new key
 
-Releases are **immutable**, ship with an **SBOM** and carry signed **build-provenance attestations** you can check with `gh attestation verify`. The C runtime is linked statically, so there's no Visual C++ redistributable to install. A winget package (`SECOTRON.AzureKeyVaultKSP`) follows once it's listed.
+A CA certificate expires, and at some point you want a fresh key with it. AD CS does that in place, but it wants to *create* the new key through the KSP, and this provider never creates keys. So you create it in Key Vault first and list it under `new_keys` in `config.json`, named after the CA plus its key index (`SECOTRON Root CA R1(1)`). When AD CS asks for that key during `certutil -renewCert`, the KSP adopts the Key Vault key instead of generating one. The old key stays configured, because AD CS keeps signing CRLs with it for the certificates it issued. The steps are in [the renewal docs](https://github.com/SECOTRON/azure-key-vault-key-storage-provider/blob/main/docs/TECHNICAL.md#-renewing-the-ca-certificate).
+
+Releases are **immutable**, ship with an **SBOM** and carry signed **build-provenance attestations** you can check with `gh attestation verify`. The MSI itself isn't Authenticode-signed yet, so check it against `SHA256SUMS` and its attestation. The C runtime is linked statically, so there's no Visual C++ redistributable to install. A winget package (`SECOTRON.AzureKeyVaultKSP`) follows once it's listed.
 
 ## Try it
 
@@ -129,7 +132,7 @@ You need an Azure VM running Windows Server with a managed identity, and a Key V
    ```
 
 2. Give the VM's managed identity **Key Vault Crypto User** on that key (or, tighter, the repo's `CA Key Signer` custom role), never on the whole vault.
-3. Install the KSP on the VM and map the CA name to the key in `%ProgramData%\SECOTRON\AKV-KSP\config.json`. The MSI locks that folder to SYSTEM and Administrators; if you create it yourself, lock it the same way (the README shows the `icacls` lines). Check it with `secotron-akv-ksp status` (0 = healthy).
+3. Install the KSP on the VM ([latest release](https://github.com/SECOTRON/azure-key-vault-key-storage-provider/releases/latest)) and map the CA name to the key in `%ProgramData%\SECOTRON\AKV-KSP\config.json`. The MSI locks that folder to SYSTEM and Administrators; if you create it yourself, lock it the same way (the README shows the `icacls` lines). Check it with `secotron-akv-ksp status` (0 = healthy).
 4. Install AD CS on the Key Vault key:
 
    ```powershell
@@ -146,9 +149,19 @@ The [README](https://github.com/SECOTRON/azure-key-vault-key-storage-provider#re
 
 The code is under the **Functional Source License 1.1 with an Apache-2.0 future license (FSL-1.1-ALv2)**. You're free to use and modify it, including to run your own CA. The one thing you can't do is offer it as a competing commercial product. Each release automatically becomes Apache-2.0 two years after it ships.
 
-## Looking for testers and sponsors
+## Testers wanted
 
-The quickest way to get this past pre-release is more environments. If you run AD CS on Azure, especially an **enterprise or subordinate CA** or **OCSP**, I'd love to hear how it behaves. Open an issue on the [repo](https://github.com/SECOTRON/azure-key-vault-key-storage-provider/issues) or mail [support@secotron.eu](mailto:support@secotron.eu).
+The quickest way to get this past pre-release is more environments. Some things are implemented and unit-tested, but I've never run them on real infrastructure, so I don't call them supported:
+
+- **Azure Arc-enabled servers** (a CA on-premises or in another cloud, with the Arc managed identity)
+- **Managed HSM**, and new-key renewal on HSM keys
+- sovereign clouds, on-premises service principals, private endpoints, proxies and TLS inspection
+- RSA 3072 and ECDSA P-384 / P-521, other Windows Server versions, clustered AD CS
+- an enterprise CA and OCSP in a real forest, and high signing volumes
+
+If you can try one of these, even in a lab, the [testers wanted page](https://github.com/SECOTRON/azure-key-vault-key-storage-provider/blob/main/docs/TESTERS-WANTED.md) says what to check and how to report it. A short "it worked on X" helps too. Or mail [support@secotron.eu](mailto:support@secotron.eu).
+
+## Sponsors
 
 If it saves you an HSM bill, consider giving back a small part of the difference through [GitHub Sponsors](https://github.com/sponsors/thomasgeens) or [Buy Me a Coffee](https://www.buymeacoffee.com/thomas.geens). Companies that need an invoice: mail [support@secotron.eu](mailto:support@secotron.eu) and SECOTRON issues one.
 
