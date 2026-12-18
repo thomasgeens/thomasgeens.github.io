@@ -1046,6 +1046,27 @@ body.theme-light .chip .count {
   line-height: 1.8;
 }
 
+/* Diagrams: draw.io exports in a dark and a light variant, swapped with the theme toggle */
+.diagram {
+  margin: 2rem 0;
+}
+.diagram img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 16px;
+}
+.diagram br,
+.diagram .diagram-light {
+  display: none;
+}
+body.theme-light .diagram .diagram-dark {
+  display: none;
+}
+body.theme-light .diagram .diagram-light {
+  display: block;
+}
+
 .post-content h2,
 .snippet-content h2,
 .project-content h2,
