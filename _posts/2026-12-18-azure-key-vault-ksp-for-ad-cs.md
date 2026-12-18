@@ -3,6 +3,8 @@ layout: post
 title: "Keeping an AD CS CA key in Azure Key Vault with a custom KSP"
 date: 2026-12-18
 tags: [windows, adcs, pki, azure, keyvault, cng, hsm]
+description: "SECOTRON Azure Key Vault KSP: a CNG Key Storage Provider that lets AD CS sign with a key that never leaves Azure Key Vault, and the Azure gotcha that hides third-party providers from AD CS setup."
+related_project: azure-key-vault-ksp
 ---
 
 ## The problem
@@ -24,8 +26,9 @@ AD CS doesn't care where its key lives. It asks Windows' **Cryptography API: Nex
 **SECOTRON Azure Key Vault KSP** is such a DLL, but its "hardware" is Key Vault:
 
 - Every signature AD CS asks for becomes a Key Vault `sign` call. The private key **never leaves Key Vault**.
-- It authenticates with the VM's **Azure managed identity**, so there are no secrets, certificates or client IDs to store on the CA server.
+- It authenticates with the VM's **Azure managed identity**, so there are no secrets, certificates or client IDs to store on the CA server. For CA servers outside Azure a **service principal** works too (a certificate preferred, or a DPAPI-protected secret), but I [discourage it](https://github.com/SECOTRON/azure-key-vault-key-storage-provider/blob/main/docs/TECHNICAL.md#service-principal-discouraged): a credential that can sign with your CA key then lives on the CA server.
 - Keys are created in Key Vault and referenced **by name** in a small JSON config file.
+- Signature **verification** runs locally with BCrypt and the public key; it never calls Key Vault.
 - It supports **RSA** (PKCS#1 with SHA-256/384/512) and **ECDSA** (P-256, P-384, P-521), on Key Vault Standard (software keys) as well as Premium and Managed HSM (HSM-backed keys).
 - Diagnostics go to the **Windows Event Log** with stable event IDs. Optional **Application Insights** telemetry exists, but it's off by default.
 
@@ -41,7 +44,7 @@ And this is what happens when the CA signs something:
 ![Signing flow: on open, the KSP maps the CA key name SECOTRON Root CA R1 to a Key Vault key URI, gets a managed identity token from IMDS and fetches the public key. For every certificate or CRL, NCryptSignHash goes through ncrypt.dll to the KSP, which posts the digest to Key Vault's sign operation and returns the signature.]({{ '/assets/img/azure-key-vault-ksp/signing-flow.light.svg' | relative_url }}){: .diagram-light width="1122" height="882" loading="lazy" decoding="async"}
 {: .diagram }
 
-The repo has a more detailed [architecture diagram](https://github.com/secotron/azure-key-vault-key-storage-provider/blob/main/docs/diagrams/architecture.png) too.
+The repo has a more detailed [architecture diagram](https://github.com/SECOTRON/azure-key-vault-key-storage-provider/blob/main/docs/diagrams/architecture.png) too.
 
 ## What "a KSP" actually has to do
 
@@ -65,7 +68,7 @@ It turns out that AD CS setup enumerates key storage providers in order and **st
 
 I'm not the first to hit this: YubiHSM's vendor knowledge base documents the same symptom for their KSP.
 
-The fix is small: register the KSP **directly after the Microsoft Software Key Storage Provider** in the CNG provider priority list. AD CS setup now finds it before it reaches the failing provider. No registry deletions, no reboot.
+The fix is small: register the KSP **directly after the Microsoft Software Key Storage Provider** in the CNG provider priority list. AD CS setup now finds it before it reaches the failing provider. No registry deletions, no reboot. Because another installer can reorder that list later, `secotron-akv-ksp status` checks it (exit code 3 names the failing provider ahead of it) and running `secotron-akv-ksp install` again puts the KSP back in place.
 
 ![Provider order: by default AD CS setup stops at the Microsoft Azure Integrated HSM KSP, which fails on most Azure VM sizes, so the SECOTRON KSP is never seen. Registered directly after the Microsoft Software Key Storage Provider, the SECOTRON KSP is found before the failing provider.]({{ '/assets/img/azure-key-vault-ksp/provider-order.dark.svg' | relative_url }}){: .diagram-dark width="1122" height="432" loading="lazy" decoding="async"}
 ![Provider order: by default AD CS setup stops at the Microsoft Azure Integrated HSM KSP, which fails on most Azure VM sizes, so the SECOTRON KSP is never seen. Registered directly after the Microsoft Software Key Storage Provider, the SECOTRON KSP is found before the failing provider.]({{ '/assets/img/azure-key-vault-ksp/provider-order.light.svg' | relative_url }}){: .diagram-light width="1122" height="432" loading="lazy" decoding="async"}
@@ -75,26 +78,56 @@ The fix is small: register the KSP **directly after the Microsoft Software Key S
 > If you build or deploy any third-party KSP on Azure VMs and AD CS can't see it, check the provider order before you check your own code.
 {: .admonition .notice }
 
+## Which vault tier?
+
+The KSP works the same on all three; the difference is how the key is protected:
+
+- **Standard**: software keys, FIPS 140 Level 1. Fine for a lab or a low-assurance internal CA.
+- **Premium**: HSM-backed keys (`RSA-HSM` / `EC-HSM`), FIPS 140 Level 3. My default for production root and issuing CAs.
+- **Managed HSM**: also Level 3, but a single-tenant HSM pool where **you** hold the security domain. That's the "HSM under the CA's exclusive control" some requirements ask for.
+
+The repo's [compliance notes](https://github.com/SECOTRON/azure-key-vault-key-storage-provider/blob/main/docs/COMPLIANCE.md) map this setup to ISO 27001, NIS2, CIS, CSA CCM, the CA/Browser Forum requirements, PCI DSS and NIST, so you have a starting point for your own evidence. It's not legal or audit advice: your auditor decides.
+
+And the money part: a Premium HSM key costs roughly **$1 to $5 per key per month**, against tens of thousands of euros for a redundant pair of network HSMs plus support.
+
 ## Status: pre-release, and honest about it
 
-This is **not production-ready yet**. What I can say is what the automated tests prove. They run on a **Windows Server 2022** Azure VM and cover:
+This is **not production-ready yet**. What I can say is what the tests prove. The AD CS suite runs on real **Windows Server 2022** Azure VMs and covers:
 
-- a **standalone root CA** on a software RSA key, an HSM-backed RSA key and an HSM-backed ECDSA P-256 key;
+- a **standalone root CA** on a Standard RSA key, Premium RSA-HSM keys (2048 and 4096 bit) and an EC P-256 key;
 - certificate issuance and CRL publication;
 - restarting the CA service;
 - renewing the CA certificate.
 
-What is **not tested yet**: enterprise CAs, subordinate CAs, OCSP, and other Windows Server versions. Test runs on Windows Server 2019 and 2025 are being added.
+The README quick start and the troubleshooting commands are executed **verbatim** on such a VM, and service principal authentication was tested live. The CI VM matrix covers Windows Server **2019, 2022 and 2025**, Desktop Experience and Server Core.
+
+What is **not tested yet**: enterprise CAs, subordinate CAs and OCSP.
+
+Releases are **immutable**, ship with an **SBOM** and carry signed **build-provenance attestations** you can check with `gh attestation verify`. A winget package (`SECOTRON.AzureKeyVaultKSP`) follows once it's listed.
 
 ## Try it
 
-You need an Azure VM running Windows Server with a managed identity, and a Key Vault in which that identity is allowed to sign. Then:
+You need an Azure VM running Windows Server with a managed identity, and a Key Vault in which that identity is allowed to sign. The short version:
 
-1. Create the CA key in Key Vault (RSA or EC; HSM-backed if your vault supports it).
-2. Install the KSP on the VM and reference the key by name in its JSON config.
-3. Install AD CS and select the SECOTRON provider and key during CA setup.
+1. Create the CA key in Key Vault, HSM-backed if your vault supports it:
 
-The [repository](https://github.com/secotron/azure-key-vault-key-storage-provider) has the step-by-step instructions. Please try it on a **test CA first**.
+   ```bash
+   az keyvault key create --vault-name kv-pki --name secotron-root-ca-r1 --kty RSA-HSM --size 4096 --ops sign
+   ```
+
+2. Give the VM's managed identity **Key Vault Crypto User** on that key.
+3. Install the KSP on the VM and map the CA name to the key in `%ProgramData%\SECOTRON\AKV-KSP\config.json`. Check it with `secotron-akv-ksp status` (0 = healthy).
+4. Install AD CS on the Key Vault key:
+
+   ```powershell
+   Install-AdcsCertificationAuthority -CAType StandaloneRootCA `
+     -CryptoProviderName "RSA#SECOTRON Azure Key Vault Key Storage Provider" `
+     -KeyContainerName "SECOTRON Root CA R1" -HashAlgorithmName SHA256 -ValidityPeriod Years -ValidityPeriodUnits 20 -Force
+   ```
+
+A word on that name: the key container name becomes the CA name. I use the scheme public CAs use, `<Organisation> <Role> CA <Type><Generation>`: **SECOTRON Root CA R1**, **SECOTRON IM SSL CA X1** for the issuing TLS CA, **SECOTRON SSL Interception CA S1** for a TLS-inspection proxy. The letter names the type, the number the generation, so a new key gets `R2` instead of reusing a name ([more on CA naming](https://github.com/SECOTRON/azure-key-vault-key-storage-provider/blob/main/docs/TECHNICAL.md#ca-naming-convention)).
+
+The [README](https://github.com/SECOTRON/azure-key-vault-key-storage-provider#readme) has the full quick start and [TROUBLESHOOTING.md](https://github.com/SECOTRON/azure-key-vault-key-storage-provider/blob/main/TROUBLESHOOTING.md) the "it doesn't work" part. Please try it on a **test CA first**.
 
 ## License
 
@@ -102,6 +135,8 @@ The code is under the **Functional Source License 1.1 with an Apache-2.0 future 
 
 ## Looking for testers and sponsors
 
-The quickest way to get this past pre-release is more environments. If you run AD CS on Azure, especially an **enterprise or subordinate CA**, **OCSP**, or **Windows Server 2019 / 2025**, I'd love to hear how it behaves. Open an issue on the repo or mail [support@secotron.eu](mailto:support@secotron.eu).
+The quickest way to get this past pre-release is more environments. If you run AD CS on Azure, especially an **enterprise or subordinate CA** or **OCSP**, I'd love to hear how it behaves. Open an issue on the [repo](https://github.com/SECOTRON/azure-key-vault-key-storage-provider/issues) or mail [support@secotron.eu](mailto:support@secotron.eu).
 
-If it saves you an HSM bill, consider supporting the work through [GitHub Sponsors](https://github.com/sponsors/thomasgeens) or [Buy Me a Coffee](https://www.buymeacoffee.com/thomas.geens).
+If it saves you an HSM bill, consider giving back a small part of the difference through [GitHub Sponsors](https://github.com/sponsors/thomasgeens) or [Buy Me a Coffee](https://www.buymeacoffee.com/thomas.geens). Companies that need an invoice: mail [support@secotron.eu](mailto:support@secotron.eu) and SECOTRON issues one.
+
+More about the product on the [SECOTRON product page](https://www.secotron.eu/en/azure-key-vault-ksp.html) and the [project page]({% link _projects/azure-key-vault-ksp.md %}).

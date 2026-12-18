@@ -1908,6 +1908,11 @@ details > * {
   transform: translateY(-2px);
 }
 
+/* Post <-> project cross-link (related_project / related_post front matter) */
+.related-link {
+  margin: 1rem 0.5rem 0;
+}
+
 .project-demo {
   margin-top: 2rem;
   text-align: center;
