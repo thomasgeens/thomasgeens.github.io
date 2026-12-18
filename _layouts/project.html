@@ -9,8 +9,9 @@ layout: default
     <a href="{{ page.github }}" class="github-link" target="_blank"
       >View on GitHub →</a
     >
-    {% endif %} {% if page.related_post %} {% assign related_post = site.posts |
-    where: "slug", page.related_post | first %} {% if related_post %}
+    {% endif %} {% if page.related_post %} {% assign related_post =
+    site.snipdumps | where: "slug", page.related_post | first %} {% if
+    related_post %}
     <a
       href="{{ related_post.url | relative_url }}"
       class="github-link related-link"
