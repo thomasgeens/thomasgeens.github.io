@@ -119,7 +119,7 @@ The README quick start and the troubleshooting commands are executed **verbatim*
 
 A CA certificate expires, and at some point you want a fresh key with it. AD CS does that in place, but it wants to *create* the new key through the KSP, and this provider never creates keys. So you create it in Key Vault first and list it under `new_keys` in `config.json`, named after the CA plus its key index (`SECOTRON Root CA R1(1)`). When AD CS asks for that key during `certutil -renewCert`, the KSP adopts the Key Vault key instead of generating one. The old key stays configured, because AD CS keeps signing CRLs with it for the certificates it issued. The steps are in [the renewal docs](https://github.com/SECOTRON/azure-key-vault-key-storage-provider/blob/main/docs/TECHNICAL.md#-renewing-the-ca-certificate).
 
-Releases are **immutable**, ship with an **SBOM** and carry signed **build-provenance attestations** you can check with `gh attestation verify`. The MSI itself isn't Authenticode-signed yet, so check it against `SHA256SUMS` and its attestation. The C runtime is linked statically, so there's no Visual C++ redistributable to install. A winget package (`SECOTRON.AzureKeyVaultKSP`) follows once it's listed.
+Releases are **immutable**, ship with an **SBOM** and carry signed **build-provenance attestations** you can check with `gh attestation verify`. From v0.1.1 the MSI, the provider DLL and the tool are also **Authenticode-signed by SECOTRON** through Microsoft's Artifact Signing, timestamped, so Windows and App Control see a verified publisher. The C runtime is linked statically, so there's no Visual C++ redistributable to install. A winget package (`SECOTRON.AzureKeyVaultKSP`) follows once it's listed.
 
 ## Try it
 
