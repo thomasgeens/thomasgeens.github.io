@@ -22,7 +22,7 @@ A Windows **CNG Key Storage Provider** for Active Directory Certificate Services
 - **Managed identity** of the Azure VM (recommended); service principal with a certificate or a secret in LSA private data (supported, discouraged)
 - Hardened after an independent security review: caller restriction, locked configuration, LSA-stored secrets, strict host allowlists
 - Also signs for an Online Responder (OCSP), AD FS and a DNSSEC key signing key
-- **New in v0.2.0**: opt-in key creation in a dedicated vault for software that generates its own keys (DNSSEC), and RSA decryption through Key Vault when the key and role allow it
+- **New in v0.2** (latest v0.2.1): opt-in key creation in a dedicated vault for software that generates its own keys (DNSSEC), and RSA decryption through Key Vault when the key and role allow it
 - Verification and encryption run locally; keys are never imported or exported
 - Windows Event Log with stable event IDs; optional Application Insights
 - Immutable releases with SBOM and build-provenance attestations; statically linked C runtime
