@@ -46,7 +46,7 @@ And this is what happens when the CA signs something:
 ![Signing flow: on open, the KSP maps the CA key name SECOTRON Root CA R1 to a Key Vault key URI, gets a managed identity token from IMDS and fetches the public key. For every certificate or CRL, NCryptSignHash goes through ncrypt.dll to the KSP, which posts the digest to Key Vault's sign operation and returns the signature.]({{ '/assets/img/azure-key-vault-ksp/signing-flow.light.svg' | relative_url }}){: .diagram-light width="1122" height="882" loading="lazy" decoding="async"}
 {: .diagram }
 
-The repo has a more detailed [architecture diagram](https://github.com/SECOTRON/azure-key-vault-key-storage-provider/blob/main/docs/diagrams/architecture.png) too.
+The repo has a more detailed [architecture diagram](https://docs.secotron.eu/ksp/) too.
 
 ## What "a KSP" actually has to do
 
@@ -125,7 +125,7 @@ Releases are **immutable**, ship with an **SBOM** and carry signed **build-prove
 
 *Added 23 December 2026.* The renewal trick above, a fixed name listed in `config.json`, fails for software that names its keys itself. The Windows DNS server is the textbook case: its DNSSEC key master asks for a brand-new random name, a GUID such as `{EE60E711-…}`, on **every** signing attempt. So there is no name to list in advance.
 
-v0.2.0 adds **opt-in key creation**. List a process under `create` in `config.json`, here `dns.exe`, with a vault and the key types it may use. When the DNS server finalizes its new key, the provider creates it in Key Vault (sign and verify only, never exportable), names it after the GUID, tags it with that name, the server and the process, and records the binding so the DNS server finds it again after a restart:
+v0.2.0 adds **opt-in key creation**. List a process under `create` in `config.json`, here `dns.exe`, with a vault and the key types it may use. When the DNS server finalizes its new key, the provider creates it in Key Vault (sign-only unless decryption is asked for, never exportable), names it after the GUID, tags it with that name, the server and the process, and records the binding so the DNS server finds it again after a restart:
 
 ```json
 "create": {
@@ -133,9 +133,11 @@ v0.2.0 adds **opt-in key creation**. List a process under `create` in `config.js
 }
 ```
 
-Creating keys is a right Azure can only grant on a **whole vault**, so that vault holds DNSSEC keys and nothing else; the provider even refuses a `create` vault that also holds a configured CA key. A small custom role, `KSP Key Creator`, grants create, read, sign, verify and (optionally) delete, but no purge, backup or restore. When the DNS server deletes an old key during a rollover, the key is soft-deleted in Key Vault if the role allows it; if not, the delete fails and nothing changes. The [DNSSEC guide](https://docs.secotron.eu/ksp/setups/dnssec-ksk/) has the steps. In the lab the zone is signed, the RRSIG over the DNSKEY set comes from Key Vault, and one surprise turned up: the DNS server creates **two** keys per KSK, the active one and a pre-published standby for the next rollover.
+Creating keys is a right Azure can only grant on a **whole vault**, so that vault holds DNSSEC keys and nothing else; the provider even refuses a `create` vault that also holds a configured CA key. A small custom role, `KSP Key Creator`, grants create, read, sign and (optionally) delete, but no purge, backup or restore. When the DNS server deletes an old key during a rollover, the key is soft-deleted in Key Vault if the role allows it; if not, the delete fails and nothing changes. The [DNSSEC guide](https://docs.secotron.eu/ksp/setups/dnssec-ksk/) has the steps. In the lab the zone is signed, the RRSIG over the DNSKEY set comes from Key Vault, and one surprise turned up: the DNS server creates **two** keys per KSK, the active one and a pre-published standby for the next rollover.
 
 The same release lets RSA keys **decrypt** through Key Vault (`RSA-OAEP-256`, `RSA-OAEP`, `RSA1_5`), when the key's `key_ops` and the identity's role allow it; encryption runs locally with the public key. Whether a principal may decrypt is Azure RBAC's call, so a CA keeps its sign-only role. Key agreement (ECDH) stays out: Key Vault has no such operation.
+
+*v0.2.1, the same day*, is a bug-fix release: a retried key creation no longer reuses a key with different operations, and a misspelled setting in `config.json`, silently ignored before, now logs a warning (event 101).
 
 ## Try it
 

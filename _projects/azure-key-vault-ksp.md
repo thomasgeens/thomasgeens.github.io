@@ -30,7 +30,7 @@ A Windows **CNG Key Storage Provider** for Active Directory Certificate Services
 
 ## Status
 
-Pre-release. Treat the CA server, its identity and the vault as Tier 0: see the [security model](https://docs.secotron.eu/ksp/security/security-model/). Every build tests a standalone root and a subordinate CA (issue, CRL, restart, renew with the same or a new key) on Standard and Premium keys, on Azure VMs with Windows Server 2019, 2022 and 2025 (Desktop and Core). An enterprise CA with OCSP, AD FS token signing, a DNSSEC KSK created in Key Vault and RSA decryption are lab-tested every quarter.
+Pre-release. Treat the CA server, its identity and the vault as Tier 0: see the [security model](https://docs.secotron.eu/ksp/security/security-model/). The VM test matrix (weekly and on demand) tests a standalone root and a subordinate CA (issue, CRL, restart, renew with the same or a new key) on Standard and Premium keys, on Azure VMs with Windows Server 2019, 2022 and 2025 (Desktop and Core), including a key the provider creates, signs, decrypts with and deletes. An enterprise CA with OCSP, AD FS token signing, a DNSSEC KSK created in Key Vault and RSA decryption are lab-tested every quarter.
 
 **Testers wanted** for what is implemented but not yet validated: Azure Arc-enabled servers, Managed HSM, RSA 3072 and P-384 / P-521, private endpoints and proxies, sovereign clouds, DNSSEC in real zones, decrypting applications and more. See the [testers wanted page](https://docs.secotron.eu/ksp/testers-wanted/).
 
