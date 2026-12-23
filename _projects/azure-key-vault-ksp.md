@@ -1,7 +1,7 @@
 ---
 layout: project
 title: "SECOTRON Azure Key Vault KSP"
-description: "A Windows CNG Key Storage Provider that keeps AD CS certificate authority keys in Azure Key Vault, not on the server."
+description: "A Windows CNG Key Storage Provider that keeps AD CS certificate authority keys, and other Windows signing keys, in Azure Key Vault, not on the server."
 github: "https://github.com/SECOTRON/azure-key-vault-key-storage-provider"
 demo: "https://www.secotron.eu/products/azure-key-vault-ksp/"
 demo_label: "Product page"
@@ -21,22 +21,24 @@ A Windows **CNG Key Storage Provider** for Active Directory Certificate Services
 - CA certificate **renewal** with the same key or with a new Key Vault key
 - **Managed identity** of the Azure VM (recommended); service principal with a certificate or a secret in LSA private data (supported, discouraged)
 - Hardened after an independent security review: caller restriction, locked configuration, LSA-stored secrets, strict host allowlists
-- Sign-only: verification runs locally, keys are never created, imported or exported
+- Also signs for an Online Responder (OCSP), AD FS and a DNSSEC key signing key
+- **New in v0.2.0**: opt-in key creation in a dedicated vault for software that generates its own keys (DNSSEC), and RSA decryption through Key Vault when the key and role allow it
+- Verification and encryption run locally; keys are never imported or exported
 - Windows Event Log with stable event IDs; optional Application Insights
 - Immutable releases with SBOM and build-provenance attestations; statically linked C runtime
 - About **$1 to $5 per key per month** on Premium, instead of an HSM pair
 
 ## Status
 
-Pre-release. Treat the CA server, its identity and the vault as Tier 0: see the [security model](https://github.com/SECOTRON/azure-key-vault-key-storage-provider/blob/main/docs/TECHNICAL.md#-security-model). Every build tests a standalone root and a subordinate CA (issue, CRL, restart, renew with the same or a new key) on Standard and Premium keys, on Azure VMs with Windows Server 2019, 2022 and 2025 (Desktop and Core). An enterprise CA with OCSP is lab-tested every quarter.
+Pre-release. Treat the CA server, its identity and the vault as Tier 0: see the [security model](https://docs.secotron.eu/ksp/security/security-model/). Every build tests a standalone root and a subordinate CA (issue, CRL, restart, renew with the same or a new key) on Standard and Premium keys, on Azure VMs with Windows Server 2019, 2022 and 2025 (Desktop and Core). An enterprise CA with OCSP, AD FS token signing, a DNSSEC KSK created in Key Vault and RSA decryption are lab-tested every quarter.
 
-**Testers wanted** for what is implemented but not yet validated: Azure Arc-enabled servers, Managed HSM, RSA 3072 and P-384 / P-521, private endpoints and proxies, sovereign clouds and more. See the [testers wanted page](https://github.com/SECOTRON/azure-key-vault-key-storage-provider/blob/main/docs/TESTERS-WANTED.md).
+**Testers wanted** for what is implemented but not yet validated: Azure Arc-enabled servers, Managed HSM, RSA 3072 and P-384 / P-521, private endpoints and proxies, sovereign clouds, DNSSEC in real zones, decrypting applications and more. See the [testers wanted page](https://docs.secotron.eu/ksp/testers-wanted/).
 
 ## Links
 
 - [Download the latest release](https://github.com/SECOTRON/azure-key-vault-key-storage-provider/releases/latest)
 - [Source and quick start on GitHub](https://github.com/SECOTRON/azure-key-vault-key-storage-provider)
-- [Technical reference](https://github.com/SECOTRON/azure-key-vault-key-storage-provider/blob/main/docs/TECHNICAL.md), [compliance notes](https://github.com/SECOTRON/azure-key-vault-key-storage-provider/blob/main/docs/COMPLIANCE.md) and [troubleshooting](https://github.com/SECOTRON/azure-key-vault-key-storage-provider/blob/main/TROUBLESHOOTING.md)
+- [Documentation](https://docs.secotron.eu/ksp/), [compliance notes](https://docs.secotron.eu/ksp/security/compliance/) and [troubleshooting](https://docs.secotron.eu/ksp/operations/troubleshooting/)
 - [SECOTRON product page](https://www.secotron.eu/products/azure-key-vault-ksp/)
 - Blog post: [Keeping an AD CS CA key in Azure Key Vault with a custom KSP]({% link _snipdumps/2026-12-18-azure-key-vault-ksp-for-ad-cs.md %})
 - Support the work: [GitHub Sponsors](https://github.com/sponsors/thomasgeens) (invoice on request via [support@secotron.eu](mailto:support@secotron.eu))
