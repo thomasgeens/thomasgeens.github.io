@@ -1,14 +1,14 @@
 ---
 layout: project
 title: "SECOTRON Azure Key Vault KSP"
-description: "A Windows CNG Key Storage Provider that keeps AD CS certificate authority keys, and other Windows signing keys, in Azure Key Vault, not on the server."
+description: "A Windows CNG Key Storage Provider that keeps private keys of Windows servers, such as AD CS certificate authorities, OCSP, AD FS and DNSSEC, in Azure Key Vault, not on the server."
 github: "https://github.com/SECOTRON/azure-key-vault-key-storage-provider"
 demo: "https://www.secotron.eu/products/azure-key-vault-ksp/"
 demo_label: "Product page"
 related_post: azure-key-vault-ksp-for-ad-cs
 ---
 
-A Windows **CNG Key Storage Provider** for Active Directory Certificate Services (AD CS). The CA signs certificates and CRLs as usual, but every signature is an Azure Key Vault `sign` call: the private key **never leaves Key Vault** (Standard or Premium HSM).
+A Windows **CNG Key Storage Provider** whose private keys live in Azure Key Vault (Standard or Premium HSM). Windows software, such as an AD CS certificate authority, an Online Responder, AD FS or a DNSSEC key signing key, signs through CNG as usual, but every signature is a Key Vault `sign` call: the private key **never leaves Key Vault**.
 
 ![Architecture: AD CS calls Windows CNG (ncrypt.dll), which calls the SECOTRON Azure Key Vault KSP. The KSP gets a token from the VM's managed identity via IMDS and sends only the digest to Azure Key Vault (Standard or Premium), which returns the signature. The private key never leaves Key Vault.]({{ '/assets/img/azure-key-vault-ksp/architecture.dark.svg' | relative_url }}){: .diagram-dark width="1122" height="602" loading="lazy" decoding="async"}
 ![Architecture: AD CS calls Windows CNG (ncrypt.dll), which calls the SECOTRON Azure Key Vault KSP. The KSP gets a token from the VM's managed identity via IMDS and sends only the digest to Azure Key Vault (Standard or Premium), which returns the signature. The private key never leaves Key Vault.]({{ '/assets/img/azure-key-vault-ksp/architecture.light.svg' | relative_url }}){: .diagram-light width="1122" height="602" loading="lazy" decoding="async"}
@@ -21,7 +21,6 @@ A Windows **CNG Key Storage Provider** for Active Directory Certificate Services
 - CA certificate **renewal** with the same key or with a new Key Vault key
 - **Managed identity** of the Azure VM (recommended); service principal with a certificate or a secret in LSA private data (supported, discouraged)
 - Hardened after an independent security review: caller restriction, locked configuration, LSA-stored secrets, strict host allowlists
-- Also signs for an Online Responder (OCSP), AD FS and a DNSSEC key signing key
 - **New in v0.3**: `secotron-akv-ksp configure` sets up `config.json` after testing token, key and a signature against Key Vault; unattended install from Azure VM user data, an answers file or MSI properties; `--migrate` for older config files
 - Since v0.2: opt-in key creation in a dedicated vault for software that generates its own keys (DNSSEC), and RSA decryption through Key Vault when the key and role allow it
 - Verification and encryption run locally; keys are never imported or exported
