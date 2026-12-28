@@ -16,7 +16,8 @@
   var KEY = "sx-consent";
   if (!GA) return;
 
-  var nl = (document.documentElement.lang || "").toLowerCase().indexOf("nl") === 0;
+  var nl =
+    (document.documentElement.lang || "").toLowerCase().indexOf("nl") === 0;
   var T = nl
     ? {
         text: "Deze site telt bezoeken met Google Analytics, alleen als u akkoord gaat. Geen advertenties.",
@@ -58,7 +59,8 @@
     window.gtag("config", GA, { anonymize_ip: true });
     var s = document.createElement("script");
     s.async = true;
-    s.src = "https://www.googletagmanager.com/gtag/js?id=" + encodeURIComponent(GA);
+    s.src =
+      "https://www.googletagmanager.com/gtag/js?id=" + encodeURIComponent(GA);
     document.head.appendChild(s);
   }
 
@@ -71,9 +73,13 @@
         var domains = [host, "." + host];
         if (parts.length > 2) domains.push("." + parts.slice(-2).join("."));
         domains.forEach(function (d) {
-          document.cookie = name + "=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; domain=" + d;
+          document.cookie =
+            name +
+            "=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; domain=" +
+            d;
         });
-        document.cookie = name + "=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/";
+        document.cookie =
+          name + "=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/";
       }
     });
   }
@@ -157,6 +163,7 @@
     if (c === "granted") loadGA();
     else if (c !== "denied") open();
   }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
+  if (document.readyState === "loading")
+    document.addEventListener("DOMContentLoaded", start);
   else start();
 })();
