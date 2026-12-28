@@ -12,5 +12,6 @@ title: Privacy
     <p>When you accept, Google Analytics sets the <code>_ga</code> cookies and receives your page views, browser and approximate location. There are no ads and no advertising features. Your choice is remembered in your browser's local storage; you can change it any time under <a href="#" data-consent-settings>Cookie settings</a>.</p>
 
     <p>Comments use <a href="https://giscus.app" target="_blank" rel="noopener">giscus</a> (GitHub Discussions) and only load where comments are shown. Questions: <a href="https://github.com/thomasgeens/thomasgeens.github.io/issues" target="_blank" rel="noopener">open an issue</a>.</p>
+
   </div>
 </div>
