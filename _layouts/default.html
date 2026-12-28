@@ -63,23 +63,16 @@
     <!-- Content Security Policy: tighten sources for scripts, styles, images, and frames -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self' https://www.googletagmanager.com https://www.google-analytics.com https://giscus.app 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: https://github.githubassets.com https://www.google-analytics.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://www.google-analytics.com https://giscus.app; frame-src https://giscus.app; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; upgrade-insecure-requests"
+      content="default-src 'self'; script-src 'self' https://www.googletagmanager.com https://www.google-analytics.com https://giscus.app 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: https://github.githubassets.com https://*.google-analytics.com https://*.googletagmanager.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://giscus.app; frame-src https://giscus.app; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; upgrade-insecure-requests"
     />
     {%- seo -%}
-    <!-- Google tag (gtag.js) -->
+    <!-- Google Analytics 4, loaded only after consent -->
     <script
-      async
-      src="https://www.googletagmanager.com/gtag/js?id=G-K6S5BNLTT5"
-      referrerpolicy="origin"
+      src="{{ '/assets/js/consent.js' | relative_url }}"
+      data-ga="G-K6S5BNLTT5"
+      data-privacy="{{ '/privacy/' | relative_url }}"
+      defer
     ></script>
-    <script>
-      window.dataLayer = window.dataLayer || [];
-      function gtag() {
-        dataLayer.push(arguments);
-      }
-      gtag("js", new Date());
-      gtag("config", "G-K6S5BNLTT5");
-    </script>
   </head>
   <body
     class="{% if page.url == '/' or page.title == 'Home' %}is-home{% endif %}"
@@ -320,7 +313,9 @@
             target="_blank"
             rel="noopener"
             >Source on GitHub</a
-          ></span
+          >
+          · <a href="{{ '/privacy/' | relative_url }}">Privacy</a> ·
+          <a href="#" data-consent-settings>Cookie settings</a></span
         >
       </p>
     </footer>
