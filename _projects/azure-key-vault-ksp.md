@@ -16,7 +16,7 @@ A Windows **CNG Key Storage Provider** whose private keys live in Azure Key Vaul
 
 ## Features
 
-- RSA 2048 / 4096 (PKCS#1 v1.5, SHA-256/384/512) and ECDSA P-256, on software and HSM keys
+- RSA 2048 / 3072 / 4096 (PKCS#1 v1.5, SHA-256/384/512) and ECDSA P-256 / P-384, on software and HSM keys
 - Key Vault **Standard** (FIPS 140 Level 1) and **Premium** (FIPS 140-3 Level 3 HSM, per Microsoft's docs)
 - CA certificate **renewal** with the same key or with a new Key Vault key
 - **Managed identity** of the Azure VM (recommended); service principal with a certificate or a secret in LSA private data (supported, discouraged)
@@ -32,7 +32,7 @@ A Windows **CNG Key Storage Provider** whose private keys live in Azure Key Vaul
 
 Pre-release. Treat the CA server, its identity and the vault as Tier 0: see the [security model](https://docs.secotron.eu/ksp/security/security-model/). The VM test matrix (weekly and on demand) tests a standalone root and a subordinate CA (issue, CRL, restart, renew with the same or a new key) on Standard and Premium keys, on Azure VMs with Windows Server 2019, 2022 and 2025 (Desktop and Core), including a key the provider creates, signs, decrypts with and deletes. An enterprise CA with OCSP, AD FS token signing, a DNSSEC KSK created in Key Vault and RSA decryption are lab-tested every quarter.
 
-**Testers wanted** for what is implemented but not yet validated: Azure Arc-enabled servers, Managed HSM, RSA 3072 and P-384 / P-521, private endpoints and proxies, sovereign clouds, DNSSEC in real zones, decrypting applications and more. See the [testers wanted page](https://docs.secotron.eu/ksp/testers-wanted/).
+**Testers wanted** for what is implemented but not yet validated: Azure Arc-enabled servers, Managed HSM, P-521, private endpoints and proxies, sovereign clouds, DNSSEC in real zones, decrypting applications and more. See the [testers wanted page](https://docs.secotron.eu/ksp/testers-wanted/).
 
 ## Links
 
