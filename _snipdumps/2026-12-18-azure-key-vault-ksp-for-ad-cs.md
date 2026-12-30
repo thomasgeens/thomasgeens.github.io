@@ -31,7 +31,7 @@ AD CS doesn't care where its key lives. It asks Windows' **Cryptography API: Nex
 - It authenticates with the VM's **Azure managed identity**, so there are no secrets, certificates or client IDs to store on the CA server. **Azure Arc-enabled servers** are new: the same managed identity idea for a CA outside Azure (implemented, not yet validated on a real Arc server). Otherwise a **service principal** works too (a certificate preferred, or a secret kept in LSA private data), but I [discourage it](https://docs.secotron.eu/ksp/concepts/authentication/): a credential that can sign with your CA key then lives on the CA server.
 - Keys are created in Key Vault and referenced **by name** in a small JSON config file.
 - Signature **verification** runs locally with BCrypt and the public key; it never calls Key Vault.
-- It supports **RSA** (PKCS#1 with SHA-256/384/512) and **ECDSA**, on Key Vault Standard (software keys) and Premium (HSM-backed keys). Tested: RSA 2048 and 4096, ECDSA P-256. RSA 3072, P-384, P-521 and Managed HSM use the same code paths, but I haven't run them on real infrastructure yet.
+- It supports **RSA** (PKCS#1 with SHA-256/384/512) and **ECDSA**, on Key Vault Standard (software keys) and Premium (HSM-backed keys). Tested: RSA 2048, 3072 and 4096, ECDSA P-256 and P-384. P-521 and Managed HSM use the same code paths, but I haven't run them on real infrastructure yet.
 - Diagnostics go to the **Windows Event Log** with stable event IDs. Optional **Application Insights** telemetry exists, but it's off by default.
 
 Here is how the pieces fit together:
